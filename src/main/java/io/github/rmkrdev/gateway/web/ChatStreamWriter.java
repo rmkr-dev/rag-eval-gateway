@@ -6,6 +6,7 @@ import io.github.rmkrdev.gateway.api.ChatCompletionChunk.Delta;
 import io.github.rmkrdev.gateway.api.Usage;
 import io.github.rmkrdev.gateway.call.CallObservers;
 import io.github.rmkrdev.gateway.call.CallOutcome;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.github.rmkrdev.gateway.pii.PlaceholderRestorer;
 import io.github.rmkrdev.gateway.provider.ChatChunk;
 import io.github.rmkrdev.gateway.provider.ProviderException;
@@ -113,9 +114,10 @@ final class ChatStreamWriter {
         } catch (ProviderException e) {
             error = "stream_interrupted";
             log.warn("model={} provider={} target={} stream failed mid-answer: failure={} status={}",
-                    model, routed.target().provider(), routed.target().model(), e.failure(), e.status());
+                    LogSanitizer.sanitize(model), LogSanitizer.sanitize(routed.target().provider()),
+                    LogSanitizer.sanitize(routed.target().model()), e.failure(), e.status());
             if (log.isDebugEnabled()) {
-                log.debug("provider error detail: {}", logScrubber.apply(e.getMessage()));
+                log.debug("provider error detail: {}", LogSanitizer.sanitize(logScrubber.apply(e.getMessage())));
             }
             sendQuietly(out, Map.of("error", Map.of(
                     "message", "provider stream failed after the answer started",
@@ -124,7 +126,8 @@ final class ChatStreamWriter {
                     "provider", routed.target().provider())));
         } catch (IOException e) {
             error = "client_disconnected";
-            log.debug("caller went away during stream {}: {}", id, e.getMessage());
+            log.debug("caller went away during stream {}: {}", LogSanitizer.sanitize(id),
+                    LogSanitizer.sanitize(e.getMessage()));
         } finally {
             observers.completed(new CallOutcome(id, call.startedAt(), call.client(), model,
                     routed.target().provider(), routed.target().model(), true,

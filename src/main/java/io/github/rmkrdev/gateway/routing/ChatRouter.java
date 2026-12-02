@@ -1,6 +1,7 @@
 package io.github.rmkrdev.gateway.routing;
 
 import io.github.rmkrdev.gateway.api.ChatRequest;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.github.rmkrdev.gateway.config.GatewayProperties;
 import io.github.rmkrdev.gateway.pii.PiiRedactor;
 import io.github.rmkrdev.gateway.provider.ChatChunk;
@@ -133,9 +134,11 @@ public class ChatRouter {
                 } catch (ProviderException e) {
                     failures.add(new Attempt(target.provider(), target.model(), attempt, e.failure(), e.status()));
                     log.warn("model={} provider={} target={} attempt={} failure={} status={}",
-                            alias, target.provider(), target.model(), attempt, e.failure(), e.status());
+                            LogSanitizer.sanitize(alias), LogSanitizer.sanitize(target.provider()),
+                            LogSanitizer.sanitize(target.model()), attempt, e.failure(), e.status());
                     if (log.isDebugEnabled()) {
-                        log.debug("provider error detail: {}", logScrubber.apply(e.getMessage()));
+                        log.debug("provider error detail: {}",
+                                LogSanitizer.sanitize(logScrubber.apply(e.getMessage())));
                     }
                     if (e.failure() == Failure.REQUEST) {
                         if (hasNext && fallsBackOn(model, e)) {

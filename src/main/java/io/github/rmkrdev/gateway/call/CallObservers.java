@@ -19,15 +19,18 @@ public class CallObservers {
 
     public void completed(CallOutcome outcome) {
         log.debug("call id={} model={} provider={} streamed={} calls={} ttft_ms={} total_ms={} tokens={} error={}",
-                outcome.id(), outcome.model(), outcome.provider(), outcome.streamed(),
+                LogSanitizer.sanitize(outcome.id()), LogSanitizer.sanitize(outcome.model()),
+                LogSanitizer.sanitize(outcome.provider()), outcome.streamed(),
                 outcome.failedAttempts().size() + (outcome.provider() == null ? 0 : 1),
                 outcome.timeToFirstToken() == null ? null : outcome.timeToFirstToken().toMillis(),
-                outcome.total().toMillis(), outcome.usage().totalTokens(), outcome.error());
+                outcome.total().toMillis(), outcome.usage().totalTokens(),
+                LogSanitizer.sanitize(outcome.error()));
         observers.orderedStream().forEach(observer -> {
             try {
                 observer.completed(outcome);
             } catch (RuntimeException e) {
-                log.warn("call observer {} failed for call {}", observer.getClass().getName(), outcome.id(), e);
+                log.warn("call observer {} failed for call {}", observer.getClass().getName(),
+                        LogSanitizer.sanitize(outcome.id()), e);
             }
         });
     }
