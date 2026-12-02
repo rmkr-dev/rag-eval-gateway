@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.rmkrdev.gateway.api.Usage;
 import io.github.rmkrdev.gateway.call.CallOutcome;
 import io.github.rmkrdev.gateway.limits.RateLimitProperties.Limit;
@@ -13,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class RateLimiterTests {
 
@@ -102,5 +107,30 @@ class RateLimiterTests {
         assertThat(new RateLimitProperties(true, new Limit(null, null, false), Map.of()).active()).isFalse();
         assertThat(new RateLimitProperties(true, new Limit(null, null, false),
                 Map.of("a", new Limit(5L, null, false))).active()).isTrue();
+    }
+
+    @Test
+    void sanitizesClientNamesInRefusalLogs() {
+        Logger logger = (Logger) LoggerFactory.getLogger(RateLimiter.class);
+        Level previous = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            RateLimiter limiter = limiter(true, new Limit(1L, null, false), Map.of());
+            String forgedClient = "app\r\nFAKE_LOG";
+            limiter.admit(forgedClient);
+
+            assertThat(catchThrowableOfType(LimitExceededException.class, () -> limiter.admit(forgedClient)))
+                    .isNotNull();
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.get(0).getFormattedMessage())
+                    .contains("client=app__FAKE_LOG")
+                    .doesNotContain("\r", "\n");
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previous);
+        }
     }
 }

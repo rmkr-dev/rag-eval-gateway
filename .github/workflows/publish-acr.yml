@@ -40,6 +40,7 @@ jobs:
           exit 1
 
       - name: Check variables
+        id: vars
         env:
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
@@ -48,20 +49,36 @@ jobs:
           ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
         run: |
           set -euo pipefail
+          set_count=0
           missing=0
           for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID ACR_NAME ACR_LOGIN_SERVER; do
-            if [ -z "${!name}" ]; then
-              echo "missing GitHub variable: $name (set it on the acr environment)"
+            if [ -n "${!name}" ]; then
+              set_count=$((set_count + 1))
+            else
               missing=1
             fi
           done
-          if [ "$missing" -ne 0 ]; then exit 1; fi
+          if [ "$set_count" -eq 0 ] && [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "::notice::Skipping ACR publish on push to main: acr GitHub environment variables are not configured (see docs/deployment-aks.md)."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$missing" -ne 0 ]; then
+            for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID ACR_NAME ACR_LOGIN_SERVER; do
+              if [ -z "${!name}" ]; then
+                echo "missing GitHub variable: $name (set it on the acr environment)"
+              fi
+            done
+            exit 1
+          fi
           if [ "$ACR_LOGIN_SERVER" != "${ACR_NAME}.azurecr.io" ]; then
             echo "ACR_LOGIN_SERVER ($ACR_LOGIN_SERVER) does not match ACR_NAME ($ACR_NAME)"
             exit 1
           fi
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Azure login
+        if: steps.vars.outputs.should_publish == 'true'
         uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -69,6 +86,7 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Log in to ACR and push
+        if: steps.vars.outputs.should_publish == 'true'
         env:
           ACR_NAME: ${{ vars.ACR_NAME }}
           ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}

@@ -2,6 +2,7 @@ package io.github.rmkrdev.gateway.eval;
 
 import io.github.rmkrdev.gateway.api.ChatMessage;
 import io.github.rmkrdev.gateway.api.ChatRequest;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -119,7 +120,8 @@ public class EvalSampler implements SmartLifecycle {
                 }
             }
         } catch (RuntimeException e) {
-            log.warn("could not sample call {}: {}", id, e.toString());
+            log.warn("could not sample call {}: {}", LogSanitizer.sanitize(id),
+                    LogSanitizer.sanitize(e.toString()));
         }
     }
 

@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Sanitize caller-supplied and upstream strings (CR, LF, and control characters) via
+  `LogSanitizer` before SLF4J logging in `CallObservers`, `RateLimiter`, `BudgetLedger`,
+  `ChatRouter`, `ChatStreamWriter`, `CallRecorder`, and `EvalSampler` to prevent log
+  injection.
+- Enforce LF line endings for `src/test/resources/sigv4/**` and `scripts/*.sh` in
+  `.gitattributes`, and normalize CRLF in `SigV4SignerTests` so AWS SigV4 test vectors pass
+  on Windows checkouts.
+- Skip `Publish image to ACR` cleanly on pushes to `main` when the `acr` GitHub environment
+  variables are unconfigured, while still failing on partial configuration, `v*` tags, or
+  `workflow_dispatch`.
+
 ## [1.0.0] - 2026-11-07
 
 First release. One API in front of OpenAI-compatible providers and native

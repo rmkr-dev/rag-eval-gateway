@@ -2,6 +2,7 @@ package io.github.rmkrdev.gateway.limits;
 
 import io.github.rmkrdev.gateway.call.CallObserver;
 import io.github.rmkrdev.gateway.call.CallOutcome;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.github.rmkrdev.gateway.limits.RateLimitProperties.Limit;
 import java.time.Duration;
 import java.util.Map;
@@ -76,7 +77,8 @@ public class RateLimiter implements CallObserver {
     }
 
     private static LimitExceededException refused(String client, String limit, long perMinute, Duration wait) {
-        log.debug("client={} refused by {} ({}), retry in {} ms", client, limit, perMinute, wait.toMillis());
+        log.debug("client={} refused by {} ({}), retry in {} ms",
+                LogSanitizer.sanitize(client), LogSanitizer.sanitize(limit), perMinute, wait.toMillis());
         return new LimitExceededException(LimitExceededException.RATE_LIMITED, limit, client, wait, null,
                 "Client '%s' is over its rate limit of %d %s".formatted(client, perMinute,
                         limit.equals(REQUESTS_PER_MINUTE) ? "requests per minute" : "tokens per minute"));

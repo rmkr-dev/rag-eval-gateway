@@ -126,7 +126,7 @@ class SigV4SignerTests {
     private static String resource(String vector, String file) throws IOException {
         try (InputStream in = SigV4SignerTests.class.getResourceAsStream("/sigv4/" + vector + "/" + file)) {
             assertThat(in).as(vector + "/" + file).isNotNull();
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
         }
     }
 }

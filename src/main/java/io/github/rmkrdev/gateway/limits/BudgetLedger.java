@@ -3,6 +3,7 @@ package io.github.rmkrdev.gateway.limits;
 import io.github.rmkrdev.gateway.api.Usage;
 import io.github.rmkrdev.gateway.call.CallObserver;
 import io.github.rmkrdev.gateway.call.CallOutcome;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.github.rmkrdev.gateway.limits.BudgetProperties.Budget;
 import io.github.rmkrdev.gateway.tracking.ClientSpend;
 import io.github.rmkrdev.gateway.tracking.PriceTable;
@@ -225,8 +226,8 @@ public class BudgetLedger implements CallObserver {
         private void compare(String limit, boolean exceeded, double share, Instant resetsAt, String amount) {
             if (exceeded) {
                 if (warned.add(client + "|" + limit + "|exceeded|" + resetsAt)) {
-                    log.warn("client={} has used its {} budget of {}; calls are refused until {}", client, limit,
-                            amount, resetsAt);
+                    log.warn("client={} has used its {} budget of {}; calls are refused until {}",
+                            LogSanitizer.sanitize(client), limit, amount, resetsAt);
                 }
                 throw new LimitExceededException(LimitExceededException.BUDGET_EXCEEDED, limit, client,
                         Duration.between(now, resetsAt), resetsAt,
@@ -236,7 +237,8 @@ public class BudgetLedger implements CallObserver {
                 warnShare = share;
                 warnLimit = limit;
                 if (warned.add(client + "|" + limit + "|warn|" + resetsAt)) {
-                    log.info("client={} has used {}% of its {} budget of {}", client, percent(share), limit, amount);
+                    log.info("client={} has used {}% of its {} budget of {}",
+                            LogSanitizer.sanitize(client), percent(share), limit, amount);
                 }
             }
         }

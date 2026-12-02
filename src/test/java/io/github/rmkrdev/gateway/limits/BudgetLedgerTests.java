@@ -3,6 +3,9 @@ package io.github.rmkrdev.gateway.limits;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.rmkrdev.gateway.api.Usage;
 import io.github.rmkrdev.gateway.call.CallOutcome;
 import io.github.rmkrdev.gateway.limits.BudgetProperties.Budget;
@@ -22,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class BudgetLedgerTests {
 
@@ -228,6 +232,35 @@ class BudgetLedgerTests {
         assertThat(unset.active()).isFalse();
         assertThat(new BudgetLedger(off, start -> Map.of(), () -> { }, prices, clock).admit("a")).isNull();
         assertThat(queries).isEmpty();
+    }
+
+    @Test
+    void sanitizesClientNamesInBudgetLogs() {
+        Logger logger = (Logger) LoggerFactory.getLogger(BudgetLedger.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String forgedWarnClient = "warn-client\r\nFORGED";
+            String forgedExceededClient = "blocked-client\nFORGED";
+            storeDay(forgedWarnClient, 850, "0");
+            storeDay(forgedExceededClient, 1_000, "0");
+
+            BudgetLedger ledger = ledger(dailyTokens(1_000), Map.of());
+            assertThat(ledger.admit(forgedWarnClient)).isEqualTo("daily-tokens=85%");
+            assertThat(catchThrowableOfType(LimitExceededException.class,
+                    () -> ledger.admit(forgedExceededClient))).isNotNull();
+
+            assertThat(appender.list).hasSize(2);
+            assertThat(appender.list.get(0).getFormattedMessage())
+                    .contains("client=warn-client__FORGED")
+                    .doesNotContain("\r", "\n");
+            assertThat(appender.list.get(1).getFormattedMessage())
+                    .contains("client=blocked-client_FORGED")
+                    .doesNotContain("\r", "\n");
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     static final class MutableClock extends Clock {

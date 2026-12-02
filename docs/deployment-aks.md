@@ -178,7 +178,9 @@ Then create the `acr` GitHub environment with these variables (they are not secr
 
 `ACR_LOGIN_SERVER` must be `ACR_NAME` plus `.azurecr.io`. The image repository is
 `<ACR_LOGIN_SERVER>/rag-eval-gateway`. Leave the `acr` environment without required
-reviewers if a push to `main` should publish on its own.
+reviewers if a push to `main` should publish on its own. Until the `acr` environment
+variables are configured, pushes to `main` skip publishing with a notice; `v*` tag pushes
+and manual `workflow_dispatch` runs require all variables to be set.
 
 The build reads `spring-security-jwt-starter` from GitHub Packages the same way CI does,
 with `GITHUB_TOKEN` as a BuildKit secret. The token is not stored in the image.

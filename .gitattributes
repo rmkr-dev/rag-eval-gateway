@@ -1,0 +1,3 @@
+* text=auto
+*.sh text eol=lf
+src/test/resources/sigv4/** text eol=lf

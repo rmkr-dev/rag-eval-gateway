@@ -3,6 +3,7 @@ package io.github.rmkrdev.gateway.tracking;
 import io.github.rmkrdev.gateway.api.Usage;
 import io.github.rmkrdev.gateway.call.CallObserver;
 import io.github.rmkrdev.gateway.call.CallOutcome;
+import io.github.rmkrdev.gateway.call.LogSanitizer;
 import io.github.rmkrdev.gateway.tracking.PricingProperties.Price;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -60,7 +61,8 @@ public class CallRecorder implements CallObserver, SmartLifecycle {
         BigDecimal cost = price.map(p -> PriceTable.cost(usage, p)).orElse(null);
         if (price.isEmpty() && outcome.provider() != null) {
             log.debug("no price for provider={} model={}, call {} stored without cost",
-                    outcome.provider(), outcome.providerModel(), outcome.id());
+                    LogSanitizer.sanitize(outcome.provider()), LogSanitizer.sanitize(outcome.providerModel()),
+                    LogSanitizer.sanitize(outcome.id()));
         }
         return new CallRecord(
                 outcome.id(),
